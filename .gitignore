@@ -399,3 +399,51 @@ FodyWeavers.xsd
 
 # JetBrains Rider
 *.sln.iml
+
+# ==============================================================================
+# DbView Project Additions (Local Files, Frontend, WebView2, Local DBs & Env)
+# ==============================================================================
+
+# Project-local files (kept locally, not tracked in Git)
+prompt.md
+docs/
+.agents/
+.agent/
+skills-lock.json
+
+# Frontend (Node / Vite / TypeScript / Vitest / Playwright)
+# Note: node_modules/ is already ignored above
+dist/
+dist-ssr/
+*.local
+.vite/
+coverage/
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+*.tsbuildinfo
+npm-debug.log*
+
+# WebView2 runtime user-data folders
+*.WebView2/
+EBWebView/
+
+# Local scratch SQLite databases
+# Synthetic test fixtures under tests/fixtures/ can be explicitly unignored later with !tests/fixtures/*.sqlite
+*.sqlite
+*.sqlite3
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# Windows Explorer artifacts
+Thumbs.db
+Desktop.ini
+
