@@ -7,8 +7,8 @@
 
 ## Estado actual
 
-- **Fase actual:** Fase 0 (Preparación del repositorio, gobernanza y entorno) completada.
-- **Próximo hito:** Fase 1 — Esqueleto de escritorio (`WinForms` + `WebView2` + `React/TypeScript/Vite` + puente JSON tipado `v1`).
+- **Fase actual:** Fase 1 — Esqueleto de escritorio (`WinForms` `.NET 10` + `WebView2` local `https://app.local` + `React/TypeScript/Vite` + puente JSON tipado `v1` `host.ping`/`host.pong`) implementada en rama `feat/phase-1-skeleton`.
+- **Próximo hito:** Fase 2 — Conector SQLite de solo lectura (`DbView.Providers.Sqlite`), modelo intermedio de esquema y Diagrama ER (`@xyflow/react` + `elkjs`).
 
 ---
 
@@ -46,7 +46,7 @@ Abrir la aplicación, conectar una base SQL y entender su esquema en segundos:
 
 - **Solo lectura estricta:** la aplicación nunca modifica ni escribe en las bases conectadas (SQLite se abre en modo `ReadOnly`; para servidores se recomienda cuenta de solo lectura).
 - **Resguardo de secretos:** los perfiles e historial reciente se guardan sin datos sensibles en `%AppData%\DbView`, y las contraseñas opcionales se almacenan **únicamente en el Administrador de credenciales de Windows**.
-- **100% local y sin telemetría:** WebView2 sirve únicamente recursos empaquetados localmente (`https://app.local`), bloquea navegaciones externas y **no carga ningún recurso desde CDN** en tiempo de ejecución.
+- **100% local y sin telemetría:** WebView2 sirve únicamente recursos empaquetados localmente (`https://app.local`), bloquea navegaciones y peticiones externas (`403 Blocked`), valida orígenes y comandos por allowlist en el puente `v1` y **no carga ningún recurso desde CDN** en tiempo de ejecución.
 - **Protección frente a metadatos no confiables:** consultas parametrizadas al catálogo y renderizado seguro sin interpretar nombres, comentarios ni SQL de vistas como HTML.
 
 ---
@@ -55,23 +55,47 @@ Abrir la aplicación, conectar una base SQL y entender su esquema en segundos:
 
 - **Plataforma:** Windows 10 (22H2+) y Windows 11 (`x64`), WebView2 Evergreen.
 - **Backend y Host:** C# sobre **.NET 10** (`net10.0` / `net10.0-windows`) + WinForms mínimo + `Microsoft.Web.WebView2`.
-- **Frontend:** React + TypeScript (`strict: true`) + Vite + `npm`.
-- **Diagramación:** `@xyflow/react` + `elkjs`.
-- **Testing:** xUnit (C#), Vitest + Testing Library (React), Playwright (E2E).
+- **Frontend:** React + TypeScript (`strict: true`) + Vite + `npm` + CSS Modules + Design Tokens.
+- **Diagramación (Fase 2+):** `@xyflow/react` + `elkjs`.
+- **Testing:** xUnit (C#), Vitest + Testing Library (React), Playwright (E2E en Fase 2+).
 - **Distribución v1.0:** instalador per-user *self-contained* + ZIP portable.
 
 ---
 
-## Requisitos de desarrollo y compilación
+## Requisitos y comandos de desarrollo
 
 Prerrequisitos locales verificados para contribuir:
 
-- **.NET 10 SDK** (p. ej. `10.0.404`+)
-- **Node.js 22+** y **npm** (`10.x`+)
+- **.NET 10 SDK** (`10.0.404`+)
+- **Node.js 22+** (`v22.12.0`+) y **npm** (`10.x`+)
 - **Git** para Windows
 - **Microsoft Edge WebView2 Runtime** (Evergreen)
 
-> **Comandos de build, lint y test:** pendientes de incorporación en la **Fase 1** cuando se inicialice la solución `.NET 10` y el proyecto `src/ui`.
+### Compilar, verificar y ejecutar
+
+1. **Instalar dependencias del frontend (una vez):**
+   ```powershell
+   cd src/ui
+   npm install
+   cd ../..
+   ```
+2. **Validar y compilar la interfaz React (`src/ui`):**
+   ```powershell
+   npm --prefix src/ui run lint
+   npm --prefix src/ui run typecheck
+   npm --prefix src/ui run test
+   npm --prefix src/ui run build
+   ```
+3. **Compilar y testear la solución `.NET 10`:**
+   ```powershell
+   dotnet build DbView.slnx --configuration Debug
+   dotnet build DbView.slnx --configuration Release
+   dotnet test DbView.slnx
+   ```
+4. **Abrir la aplicación de escritorio en Windows:**
+   ```powershell
+   dotnet run --project src/DbView.Host/DbView.Host.csproj
+   ```
 
 ---
 
