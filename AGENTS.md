@@ -20,7 +20,7 @@
 
 ## 2. Rol del PO y equipo
 
-- **Product Owner (PO) y Líder Técnico:** tiene la palabra final en toda decisión de producto y técnica. Su experiencia principal es backend C# con ASP.NET Core (no escritorio ni React): explicar decisiones usando analogías con ASP.NET Core cuando ayude, manteniendo código limpio, revisable y depurable.
+- **Product Owner (PO) y Líder Técnico:** tiene la palabra final en toda decisión de producto y técnica. Su experiencia principal es backend web C# con ASP.NET Core (primer proyecto de escritorio y sin experiencia en React): explicar siempre las decisiones en lenguaje sencillo y cotidiano usando analogías con desarrollo web/ASP.NET Core, manteniendo código limpio, revisable y depurable.
 - **Equipo (indicar qué rol habla cuando sea relevante):**
   1. **Coordinador / Arquitecto:** planifica, divide tareas, cuida arquitectura y ADRs.
   2. **Backend .NET:** modelo intermedio, providers ADO.NET, host WinForms, puente y credenciales.
@@ -101,14 +101,12 @@ DBView/
 
 ## 6. Comandos de build, lint y test
 
-> `[PENDIENTE — se completan en Fase 1 cuando existan la solución .NET 10 y el proyecto src/ui]`
-
-- **Build solución .NET:** `[PENDIENTE — Fase 1]`
-- **Tests .NET (xUnit):** `[PENDIENTE — Fase 1]`
-- **Lint / typecheck UI (`npm`):** `[PENDIENTE — Fase 1]`
-- **Build UI (`npm`):** `[PENDIENTE — Fase 1]`
-- **Tests unitarios UI (Vitest):** `[PENDIENTE — Fase 1]`
-- **Tests E2E (Playwright):** `[PENDIENTE — Fase 1/2]`
+- **Build solución .NET:** `dotnet build DbView.slnx --configuration Debug` *(o `Release`)*
+- **Tests .NET (xUnit):** `dotnet test DbView.slnx`
+- **Lint / typecheck UI:** `npm --prefix src/ui run lint` · `npm --prefix src/ui run typecheck`
+- **Build UI (`npm`):** `npm --prefix src/ui run build`
+- **Tests unitarios UI (Vitest):** `npm --prefix src/ui run test`
+- **Tests E2E (Playwright):** `[PENDIENTE — Fase 2]`
 
 ---
 
@@ -163,7 +161,9 @@ DBView/
 
 ## 11. Formato de respuesta
 
-Respuestas breves, claras y escaneables. Cerrar siempre cada turno con:
-- **Estado:** dónde estamos.
-- **Necesito que decidas:** *(si corresponde)*.
-- **Próximo paso:** qué sigue inmediatamente.
+- Respuestas breves, claras, escaneables y en **lenguaje sencillo y coloquial** al presentar decisiones (sin jerga innecesaria, bajando a tierra con analogías web/ASP.NET Core).
+- Al finalizar cada **grupo de tareas importantes**, incluir siempre una **explicación corta, sencilla y coloquial** de lo que se hizo y para qué sirve en una app de escritorio.
+- Cerrar siempre cada turno con:
+  - **Estado:** dónde estamos.
+  - **Necesito que decidas:** *(si corresponde)*.
+  - **Próximo paso:** qué sigue inmediatamente.
