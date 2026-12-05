@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DbView.Core/DbView.Core.csproj" />
+    <Project Path="src/DbView.Host/DbView.Host.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DbView.Core.Tests/DbView.Core.Tests.csproj" />
+    <Project Path="tests/DbView.Host.Tests/DbView.Host.Tests.csproj" />
+  </Folder>
+</Solution>
