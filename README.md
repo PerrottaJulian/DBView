@@ -7,7 +7,7 @@
 
 ## Estado actual
 
-- **Fase actual:** Fase 1 — Esqueleto de escritorio (`WinForms` `.NET 10` + `WebView2` local `https://app.local` + `React/TypeScript/Vite` + puente JSON tipado `v1` `host.ping`/`host.pong`) implementada en rama `feat/phase-1-skeleton`.
+- **Fase actual:** Fase 1 — Esqueleto de escritorio (`WinForms` `.NET 10` + `WebView2` local `https://app.local` + `React/TypeScript/Vite` + puente JSON tipado `v1` `host.ping`/`host.pong`) completada.
 - **Próximo hito:** Fase 2 — Conector SQLite de solo lectura (`DbView.Providers.Sqlite`), modelo intermedio de esquema y Diagrama ER (`@xyflow/react` + `elkjs`).
 
 ---
