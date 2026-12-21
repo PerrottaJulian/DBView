@@ -70,7 +70,7 @@ Principio central: todos los motores se traducen a un único modelo intermedio d
 - `DbView.Core` (`net10.0`): modelo intermedio y contratos (`ISchemaProvider`, `IConnectionStore`, `ISecretStore`, protocolo del puente). Cero dependencias de UI ni motores.
 - `DbView.Providers.*` (`net10.0`): un proyecto por motor detrás de `ISchemaProvider`.
 - `DbView.Host` (`net10.0-windows`): ventana WinForms, WebView2 local (`https://app.local`), puente JSON tipado/versionado `v1`, perfiles en `%AppData%\DbView` y secretos en Windows Credential Manager.
-- `src/ui`: aplicación React + TS. Agregar un modo de visualización o un tema no debe obligar a tocar los existentes (registros desacoplados + tokens CSS locales).
+- `src/ui`: aplicación React + TS siguiendo [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) como única fuente de verdad visual. Agregar un modo de visualización o un tema no debe obligar a tocar los existentes (registros desacoplados + tokens CSS locales).
 
 ```text
 DBView/
@@ -82,6 +82,7 @@ DBView/
 ├── .agents/skills/              # Skills locales del proyecto (ignorado en Git)
 ├── docs/                        # Docs internas locales (ignorado en Git)
 │   ├── ARCHITECTURE.md
+│   ├── DESIGN_SYSTEM.md
 │   ├── ROADMAP.md
 │   ├── STATUS.md
 │   └── decisions/               # ADRs numerados
@@ -142,6 +143,7 @@ DBView/
 
 ### Hacer siempre
 - Leer `AGENTS.md` y `docs/STATUS.md` al iniciar sesión; actualizar `docs/STATUS.md` al cerrar cada tarea.
+- Consultar [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) como única fuente de verdad visual, de tokens y de componentes antes de diseñar o modificar cualquier interfaz en `src/ui`.
 - Mantener [README.md](README.md) actualizado continuamente a medida que avanza el proyecto (estado, comandos, funcionalidades y requisitos), sin incluir enlaces rotos hacia archivos locales ignorados por Git (`docs/`, `prompt.md`, `.agents/`).
 - Seguir el ciclo de 8 pasos y detenerse en **APROBAR** antes de implementar.
 - Ejecutar comandos Git simples no destructivos en ramas de tarea sin pedir confirmación previa por cada comando: `git status`, `git diff`, `git log`, `git fetch`, `git pull`, `git switch -c` / `git checkout -b`, `git add`, `git commit`, `git push` (sin `--force`). *(Nota operativa: comandos con acceso de red como `git push`/`fetch`/`pull` pueden requerir permiso único del entorno sandbox la primera vez.)*
