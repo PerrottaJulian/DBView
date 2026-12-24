@@ -8,11 +8,14 @@ html,
 body,
 #root {
   height: 100%;
+  width: 100%;
   margin: 0;
+  overflow: hidden;
 }
 
 body {
   font-family: var(--font-sans);
+  font-size: var(--text-base);
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   line-height: 1.5;
@@ -24,7 +27,54 @@ input {
   font: inherit;
 }
 
+button {
+  transition: scale 150ms ease-out, background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+button:active:not(:disabled) {
+  scale: 0.97;
+}
+
 :focus-visible {
-  outline: 2px solid var(--focus-ring);
+  outline: var(--border-width-focus) solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}
+
+.react-flow {
+  --xy-background-color: var(--bg-canvas);
+  --xy-background-pattern-dots-color-default: var(--grid-dot);
+  --xy-node-background-color: transparent;
+  --xy-node-border: none;
+  --xy-edge-stroke: var(--edge-default);
+  --xy-edge-stroke-selected: var(--edge-active);
+  --xy-minimap-background-color: var(--surface-overlay);
+  --xy-minimap-mask-background-color: var(--backdrop-scrim);
+  --xy-minimap-node-background-color: var(--border-strong);
+}
+
+.react-flow__node {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.react-flow__node:focus-visible {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

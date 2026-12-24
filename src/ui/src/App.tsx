@@ -1,18 +1,29 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import styles from './App.module.css';
 import { BridgeClient, BridgeClientError } from './bridge/client';
-import type { PingResult } from './bridge/protocol';
+import type { DatabaseSchema, RecentConnectionEntry } from './bridge/protocol';
 import { createDefaultBridgeTransport } from './bridge/transport';
+import { DragDropOverlay } from './components/DragDropOverlay';
+import { EmptyState } from './components/EmptyState';
+import { ErrorOverlay, LoadingOverlay } from './components/StatusFeedback';
+import { TopBar } from './components/TopBar';
+import { getVisualizationMode } from './visualizations/registry';
+import type { ThemeId } from './visualizations/types';
 
 export interface AppProps {
   client?: BridgeClient;
 }
 
-type ConnectionState =
-  | { status: 'idle' }
-  | { status: 'loading' }
-  | { status: 'success'; result: PingResult }
-  | { status: 'error'; code: string; message: string };
+type RetryTarget =
+  | { kind: 'dialog' }
+  | { kind: 'recent'; entry: RecentConnectionEntry }
+  | { kind: 'dropped'; file: File };
+
+type ErrorState = {
+  code: string;
+  message: string;
+  retryTarget: RetryTarget | null;
+};
 
 let fallbackClient: BridgeClient | null = null;
 
@@ -21,177 +32,295 @@ function getFallbackClient(): BridgeClient {
   return fallbackClient;
 }
 
-export function App({ client }: AppProps) {
-  const [connectionState, setConnectionState] = useState<ConnectionState>({ status: 'idle' });
-
-  const activeClient = client ?? getFallbackClient();
-  const isHostMode = activeClient.environmentMode === 'webview2';
-
-  async function handlePingClick(): Promise<void> {
-    if (connectionState.status === 'loading') {
-      return;
+function getInitialTheme(): ThemeId {
+  if (typeof window !== 'undefined') {
+    const saved = window.localStorage?.getItem('dbview.theme');
+    if (saved === 'light' || saved === 'dark') {
+      return saved;
     }
 
-    setConnectionState({ status: 'loading' });
-
-    try {
-      const result = await activeClient.ping('Verificación Fase 1');
-      setConnectionState({ status: 'success', result });
-    } catch (error) {
-      if (error instanceof BridgeClientError) {
-        setConnectionState({
-          status: 'error',
-          code: error.code,
-          message: error.message,
-        });
-        return;
-      }
-
-      setConnectionState({
-        status: 'error',
-        code: 'UNEXPECTED_ERROR',
-        message: 'No se pudo completar la prueba de conexión con el host.',
-      });
+    if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
+      return 'dark';
     }
   }
 
+  return 'light';
+}
+
+function applyThemeWithoutTransition(theme: ThemeId): void {
+  const root = document.documentElement;
+  root.classList.add('theme-switching');
+  root.dataset.theme = theme;
+  void root.offsetHeight;
+  requestAnimationFrame(() => {
+    root.classList.remove('theme-switching');
+  });
+}
+
+export function App({ client }: AppProps) {
+  const activeClient = client ?? getFallbackClient();
+  const [theme, setTheme] = useState<ThemeId>(getInitialTheme);
+  const [recents, setRecents] = useState<RecentConnectionEntry[]>([]);
+  const [schema, setSchema] = useState<DatabaseSchema | null>(null);
+  const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [loadingMessage, setLoadingMessage] = useState('Leyendo esquema…');
+  const [layoutBusyMessage, setLayoutBusyMessage] = useState<string | null>(null);
+  const [errorState, setErrorState] = useState<ErrorState | null>(null);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const dragDepthRef = useRef(0);
+
+  useEffect(() => {
+    applyThemeWithoutTransition(theme);
+    try {
+      window.localStorage?.setItem('dbview.theme', theme);
+    } catch {
+      // Ignore storage quota/privacy restrictions.
+    }
+  }, [theme]);
+
+  const refreshRecents = useCallback(async () => {
+    try {
+      const items = await activeClient.listRecents();
+      setRecents(items);
+    } catch {
+      // Keep UI usable even if recents cannot be read.
+    }
+  }, [activeClient]);
+
+  useEffect(() => {
+    let cancelled = false;
+    activeClient
+      .listRecents()
+      .then((items) => {
+        if (!cancelled) {
+          setRecents(items);
+        }
+      })
+      .catch(() => {
+        // Keep UI usable even if recents cannot be read.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeClient]);
+
+  const presentError = useCallback((error: unknown, retryTarget: RetryTarget | null) => {
+    if (error instanceof BridgeClientError) {
+      setErrorState({
+        code: error.code,
+        message: error.message,
+        retryTarget,
+      });
+      return;
+    }
+
+    setErrorState({
+      code: 'UNEXPECTED_ERROR',
+      message: 'No se pudo abrir la base SQLite seleccionada. Intentá nuevamente.',
+      retryTarget,
+    });
+  }, []);
+
+  const handleOpenDialog = useCallback(async () => {
+    setErrorState(null);
+    setLoadingMessage('Leyendo esquema…');
+    setIsLoading(true);
+
+    try {
+      const outcome = await activeClient.pickAndOpenSqlite();
+      if (!outcome.cancelled) {
+        setSchema(outcome.data.schema);
+        setSelectedObjectId(null);
+        await refreshRecents();
+      }
+    } catch (error) {
+      presentError(error, { kind: 'dialog' });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [activeClient, presentError, refreshRecents]);
+
+  const handleOpenRecent = useCallback(
+    async (entry: RecentConnectionEntry) => {
+      setErrorState(null);
+      setLoadingMessage('Leyendo esquema…');
+      setIsLoading(true);
+
+      try {
+        const result = await activeClient.openSqlitePath(entry.targetPath);
+        setSchema(result.schema);
+        setSelectedObjectId(null);
+        await refreshRecents();
+      } catch (error) {
+        presentError(error, { kind: 'recent', entry });
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [activeClient, presentError, refreshRecents],
+  );
+
+  const handleRemoveRecent = useCallback(
+    async (id: string) => {
+      try {
+        await activeClient.removeRecent(id);
+        setRecents((prev) => prev.filter((item) => item.id !== id));
+      } catch {
+        // Ignore non-critical recent deletion error.
+      }
+    },
+    [activeClient],
+  );
+
+  const handleOpenDroppedFile = useCallback(
+    async (file: File) => {
+      setErrorState(null);
+      setLoadingMessage('Leyendo esquema…');
+      setIsLoading(true);
+
+      try {
+        const result = await activeClient.openDroppedSqlite(file);
+        setSchema(result.schema);
+        setSelectedObjectId(null);
+        await refreshRecents();
+      } catch (error) {
+        presentError(error, { kind: 'dropped', file });
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [activeClient, presentError, refreshRecents],
+  );
+
+  const handleRetryError = useCallback(() => {
+    const target = errorState?.retryTarget;
+    if (!target) {
+      return;
+    }
+
+    if (target.kind === 'dialog') {
+      void handleOpenDialog();
+    } else if (target.kind === 'recent') {
+      void handleOpenRecent(target.entry);
+    } else {
+      void handleOpenDroppedFile(target.file);
+    }
+  }, [errorState, handleOpenDialog, handleOpenDroppedFile, handleOpenRecent]);
+
+  // Global drag-and-drop protection preventing WebView2 from navigating to file:///.
+  useEffect(() => {
+    const hasFiles = (event: DragEvent): boolean =>
+      Array.from(event.dataTransfer?.types ?? []).includes('Files');
+
+    const onDragEnter = (event: DragEvent) => {
+      if (!hasFiles(event)) {
+        return;
+      }
+      event.preventDefault();
+      dragDepthRef.current += 1;
+      setIsDraggingFile(true);
+    };
+
+    const onDragOver = (event: DragEvent) => {
+      if (!hasFiles(event)) {
+        return;
+      }
+      event.preventDefault();
+    };
+
+    const onDragLeave = (event: DragEvent) => {
+      if (!hasFiles(event)) {
+        return;
+      }
+      event.preventDefault();
+      dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+      if (dragDepthRef.current === 0) {
+        setIsDraggingFile(false);
+      }
+    };
+
+    const onDrop = (event: DragEvent) => {
+      event.preventDefault();
+      dragDepthRef.current = 0;
+      setIsDraggingFile(false);
+
+      const file = event.dataTransfer?.files?.[0];
+      if (file) {
+        void handleOpenDroppedFile(file);
+      }
+    };
+
+    window.addEventListener('dragenter', onDragEnter);
+    window.addEventListener('dragover', onDragOver);
+    window.addEventListener('dragleave', onDragLeave);
+    window.addEventListener('drop', onDrop);
+    return () => {
+      window.removeEventListener('dragenter', onDragEnter);
+      window.removeEventListener('dragover', onDragOver);
+      window.removeEventListener('dragleave', onDragLeave);
+      window.removeEventListener('drop', onDrop);
+    };
+  }, [handleOpenDroppedFile]);
+
+  const handleLayoutStateChange = useCallback(
+    (state: { busy: boolean; message?: string }) => {
+      setLayoutBusyMessage(state.busy ? state.message ?? 'Calculando diagrama…' : null);
+    },
+    [],
+  );
+
+  const activeMode = getVisualizationMode('er');
+  const ActiveModeComponent = activeMode?.Component;
+  const activeBusyMessage = isLoading ? loadingMessage : layoutBusyMessage;
+
   return (
     <div className={styles.shell}>
-      <header className={styles.header}>
-        <div className={styles.brandGroup}>
-          <span className={styles.logoMark} aria-hidden="true">
-            DB
-          </span>
-          <h1 className={styles.brandName}>DbView</h1>
-          <span className={styles.protocolTag}>Puente v1.0</span>
-        </div>
+      <TopBar
+        schema={schema}
+        theme={theme}
+        environmentMode={activeClient.environmentMode}
+        isBusy={isLoading}
+        onOpenClick={() => void handleOpenDialog()}
+        onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+      />
 
-        <div
-          className={`${styles.environmentBadge} ${
-            isHostMode ? styles.environmentHost : styles.environmentMock
-          }`}
-          aria-label={
-            isHostMode ? 'Entorno: Host local WebView2' : 'Entorno: Modo simulado en navegador'
-          }
-        >
-          <span aria-hidden="true">{isHostMode ? '●' : '◆'}</span>
-          <span>{isHostMode ? 'Host local (WebView2)' : 'Modo simulado (navegador)'}</span>
-        </div>
-      </header>
+      <div className={styles.workspace}>
+        {schema && ActiveModeComponent ? (
+          <ActiveModeComponent
+            schema={schema}
+            detailLevel="all"
+            selectedObjectId={selectedObjectId}
+            onSelectObject={setSelectedObjectId}
+            theme={theme}
+            onLayoutStateChange={handleLayoutStateChange}
+          />
+        ) : (
+          <EmptyState
+            recents={recents}
+            isBusy={isLoading}
+            onOpenDialog={() => void handleOpenDialog()}
+            onOpenRecent={(entry) => void handleOpenRecent(entry)}
+            onRemoveRecent={(id) => void handleRemoveRecent(id)}
+          />
+        )}
 
-      <main className={styles.main}>
-        <section className={styles.card} aria-labelledby="skeleton-heading">
-          <div>
-            <h2 id="skeleton-heading" className={styles.title}>
-              Esqueleto de escritorio operativo
-            </h2>
-            <p className={styles.subtitle}>
-              Aplicación local 100% offline. Probá el canal tipado JSON entre la interfaz React y el
-              host WinForms en .NET 10 antes de sumar motores SQL en la Fase 2.
-            </p>
-          </div>
+        {activeBusyMessage && !errorState && <LoadingOverlay message={activeBusyMessage} />}
 
-          <div className={styles.actions}>
-            <button
-              type="button"
-              className={styles.primaryButton}
-              onClick={() => void handlePingClick()}
-              disabled={connectionState.status === 'loading'}
-            >
-              {connectionState.status === 'loading'
-                ? 'Consultando al host...'
-                : 'Probar conexión con el host (ping)'}
-            </button>
-          </div>
+        {errorState && (
+          <ErrorOverlay
+            code={errorState.code}
+            message={errorState.message}
+            canRetry={errorState.retryTarget !== null}
+            onRetry={handleRetryError}
+            onOpenAnother={() => void handleOpenDialog()}
+            onDismiss={() => setErrorState(null)}
+          />
+        )}
+      </div>
 
-          <div
-            className={`${styles.statusPanel} ${
-              connectionState.status === 'success'
-                ? styles.statusSuccess
-                : connectionState.status === 'error'
-                  ? styles.statusError
-                  : ''
-            }`}
-            role="status"
-            aria-live="polite"
-          >
-            {connectionState.status === 'idle' && (
-              <>
-                <div className={styles.statusHeader}>
-                  <span aria-hidden="true">○</span>
-                  <span>Sin verificar todavía</span>
-                </div>
-                <p className={styles.statusMessage}>
-                  Presioná el botón para enviar un comando <code>host.ping</code> y esperar la
-                  respuesta <code>host.pong</code>.
-                </p>
-              </>
-            )}
-
-            {connectionState.status === 'loading' && (
-              <>
-                <div className={styles.statusHeader}>
-                  <span aria-hidden="true">◔</span>
-                  <span>Esperando respuesta del host...</span>
-                </div>
-                <p className={styles.statusMessage}>
-                  Enviando mensaje <code>host.ping</code> por el puente versionado v1.0.
-                </p>
-              </>
-            )}
-
-            {connectionState.status === 'success' && (
-              <>
-                <div className={styles.statusHeader}>
-                  <span aria-hidden="true">✓</span>
-                  <span>Conexión verificada (host.pong)</span>
-                </div>
-                <p className={styles.statusMessage}>{connectionState.result.pong.message}</p>
-                <dl className={styles.metaGrid}>
-                  <div className={styles.metaItem}>
-                    <dt className={styles.metaLabel}>Protocolo</dt>
-                    <dd className={styles.metaValue}>
-                      v{connectionState.result.pong.protocolVersion}
-                    </dd>
-                  </div>
-                  <div className={styles.metaItem}>
-                    <dt className={styles.metaLabel}>Host</dt>
-                    <dd className={styles.metaValue}>{connectionState.result.pong.hostVersion}</dd>
-                  </div>
-                  <div className={styles.metaItem}>
-                    <dt className={styles.metaLabel}>Runtime</dt>
-                    <dd className={styles.metaValue}>{connectionState.result.pong.runtime}</dd>
-                  </div>
-                  <div className={styles.metaItem}>
-                    <dt className={styles.metaLabel}>Latencia</dt>
-                    <dd className={styles.metaValue}>{connectionState.result.latencyMs} ms</dd>
-                  </div>
-                  <div className={styles.metaItem}>
-                    <dt className={styles.metaLabel}>Hora UTC del host</dt>
-                    <dd className={styles.metaValue}>
-                      {connectionState.result.pong.serverTimestampUtc}
-                    </dd>
-                  </div>
-                </dl>
-              </>
-            )}
-
-            {connectionState.status === 'error' && (
-              <>
-                <div className={styles.statusHeader}>
-                  <span aria-hidden="true">✕</span>
-                  <span>Error en el puente ({connectionState.code})</span>
-                </div>
-                <p className={styles.statusMessage}>{connectionState.message}</p>
-              </>
-            )}
-          </div>
-
-          <p className={styles.footerNote}>
-            Modo de solo lectura estricto · Cero telemetría · Cero recursos externos (CDN).
-          </p>
-        </section>
-      </main>
+      {isDraggingFile && <DragDropOverlay />}
     </div>
   );
 }

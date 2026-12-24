@@ -107,7 +107,7 @@ DBView/
 - **Lint / typecheck UI:** `npm --prefix src/ui run lint` · `npm --prefix src/ui run typecheck`
 - **Build UI (`npm`):** `npm --prefix src/ui run build`
 - **Tests unitarios UI (Vitest):** `npm --prefix src/ui run test`
-- **Tests E2E (Playwright):** `[PENDIENTE — Fase 2]`
+- **Tests E2E (Playwright):** `npm --prefix tests/e2e run test`
 
 ---
 

@@ -7,8 +7,8 @@
 
 ## Estado actual
 
-- **Fase actual:** Fase 1 — Esqueleto de escritorio (`WinForms` `.NET 10` + `WebView2` local `https://app.local` + `React/TypeScript/Vite` + puente JSON tipado `v1` `host.ping`/`host.pong`) completada.
-- **Próximo hito:** Fase 2 — Conector SQLite de solo lectura (`DbView.Providers.Sqlite`), modelo intermedio de esquema y Diagrama ER (`@xyflow/react` + `elkjs`).
+- **Fase actual:** Fase 2 — SQLite de solo lectura + Diagrama ER completada en rama `feat/phase-2-sqlite-er` (modelo intermedio `DatabaseSchema`, `DbView.Providers.Sqlite`, apertura por diálogo nativo y *drag & drop*, historial reciente no sensible en `%AppData%\DbView`, Diagrama ER con `@xyflow/react` + `elkjs` en Web Worker, tests xUnit, Vitest y Playwright E2E).
+- **Próximo hito:** Fase 3 — Identidad visual completa (5 temas locales `OKLCH`, tipografías offline `IBM Plex`), cápsula de 3 niveles de detalle y modo **Constelación**.
 
 ---
 
@@ -56,8 +56,8 @@ Abrir la aplicación, conectar una base SQL y entender su esquema en segundos:
 - **Plataforma:** Windows 10 (22H2+) y Windows 11 (`x64`), WebView2 Evergreen.
 - **Backend y Host:** C# sobre **.NET 10** (`net10.0` / `net10.0-windows`) + WinForms mínimo + `Microsoft.Web.WebView2`.
 - **Frontend:** React + TypeScript (`strict: true`) + Vite + `npm` + CSS Modules + Design Tokens.
-- **Diagramación (Fase 2+):** `@xyflow/react` + `elkjs`.
-- **Testing:** xUnit (C#), Vitest + Testing Library (React), Playwright (E2E en Fase 2+).
+- **Diagramación (Fase 2+):** `@xyflow/react` + `elkjs` (en Web Worker).
+- **Testing:** xUnit (C#), Vitest + Testing Library (React), Playwright (E2E en `tests/e2e/`).
 - **Distribución v1.0:** instalador per-user *self-contained* + ZIP portable.
 
 ---
@@ -92,7 +92,13 @@ Prerrequisitos locales verificados para contribuir:
    dotnet build DbView.slnx --configuration Release
    dotnet test DbView.slnx
    ```
-4. **Abrir la aplicación de escritorio en Windows:**
+4. **Ejecutar pruebas E2E (Playwright, `tests/e2e`):**
+   ```powershell
+   npm --prefix tests/e2e install
+   npx --prefix tests/e2e playwright install chromium
+   npm --prefix tests/e2e run test
+   ```
+5. **Abrir la aplicación de escritorio en Windows:**
    ```powershell
    dotnet run --project src/DbView.Host/DbView.Host.csproj
    ```
