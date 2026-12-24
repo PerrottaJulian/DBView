@@ -1,5 +1,6 @@
 using System.Text.Json;
 using DbView.Core.Bridge;
+using DbView.Core.Schema;
 using DbView.Host.Security;
 
 namespace DbView.Host.Bridge;
@@ -40,11 +41,24 @@ public sealed class BridgeDispatcher
     /// Processes a raw JSON message from WebView2 and returns the serialized JSON response,
     /// or <see langword="null"/> when the sender origin is untrusted.
     /// </summary>
+    public Task<string?> DispatchAsync(
+        string? sourceUri,
+        string rawJson,
+        CancellationToken cancellationToken) =>
+        DispatchAsync(sourceUri, rawJson, BridgeRequestContext.Empty, cancellationToken);
+
+    /// <summary>
+    /// Processes a raw JSON message from WebView2 with host-verified request context
+    /// (such as dropped file paths extracted from <c>CoreWebView2File</c> objects).
+    /// </summary>
     public async Task<string?> DispatchAsync(
         string? sourceUri,
         string rawJson,
+        BridgeRequestContext context,
         CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(context);
+
         if (!_originPolicy.IsAllowedMessageSource(sourceUri))
         {
             return null;
@@ -109,7 +123,7 @@ public sealed class BridgeDispatcher
 
         try
         {
-            var result = await handler.HandleAsync(envelope, cancellationToken).ConfigureAwait(false);
+            var result = await handler.HandleAsync(envelope, context, cancellationToken).ConfigureAwait(false);
             var response = result.IsSuccess
                 ? new BridgeEnvelope(
                     BridgeProtocol.CurrentVersion,
@@ -125,6 +139,10 @@ public sealed class BridgeDispatcher
                     Error: result.Error);
 
             return JsonSerializer.Serialize(response, BridgeJsonOptions.Default);
+        }
+        catch (SchemaProviderException ex)
+        {
+            return SerializeError(envelope.Id, ex.ErrorCode, ex.Message);
         }
         catch (OperationCanceledException)
         {

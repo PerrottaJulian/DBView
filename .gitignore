@@ -437,6 +437,8 @@ EBWebView/
 *.db-shm
 *.db-wal
 *.db-journal
+# Keep the SQLite provider project directory tracked (Windows case-insensitive match on *.sqlite)
+!src/DbView.Providers.Sqlite/
 
 # Local environment files
 .env

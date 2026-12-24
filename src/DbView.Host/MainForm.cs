@@ -1,3 +1,4 @@
+using DbView.Core.Bridge;
 using DbView.Host.Bridge;
 using DbView.Host.Host;
 using DbView.Host.Security;
@@ -167,7 +168,8 @@ public partial class MainForm : Form
 
         try
         {
-            await HandleWebMessageAsync(e.Source, e.WebMessageAsJson);
+            var context = ExtractRequestContext(e);
+            await HandleWebMessageAsync(e.Source, e.WebMessageAsJson, context);
         }
         catch (OperationCanceledException)
         {
@@ -179,7 +181,28 @@ public partial class MainForm : Form
         }
     }
 
-    private async Task HandleWebMessageAsync(string? sourceUri, string rawJson)
+    private static BridgeRequestContext ExtractRequestContext(CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        if (e.AdditionalObjects is null || e.AdditionalObjects.Count == 0)
+        {
+            return BridgeRequestContext.Empty;
+        }
+
+        var droppedPaths = new List<string>();
+        foreach (var obj in e.AdditionalObjects)
+        {
+            if (obj is CoreWebView2File file && !string.IsNullOrWhiteSpace(file.Path))
+            {
+                droppedPaths.Add(file.Path);
+            }
+        }
+
+        return droppedPaths.Count == 0
+            ? BridgeRequestContext.Empty
+            : new BridgeRequestContext(droppedPaths);
+    }
+
+    private async Task HandleWebMessageAsync(string? sourceUri, string rawJson, BridgeRequestContext context)
     {
         if (_dispatcher is null)
         {
@@ -187,7 +210,7 @@ public partial class MainForm : Form
         }
 
         var responseJson = await Task.Run(
-            () => _dispatcher.DispatchAsync(sourceUri, rawJson, _shutdownCts.Token),
+            () => _dispatcher.DispatchAsync(sourceUri, rawJson, context, _shutdownCts.Token),
             _shutdownCts.Token).ConfigureAwait(false);
 
         if (responseJson is null || _shutdownCts.IsCancellationRequested || IsDisposed)

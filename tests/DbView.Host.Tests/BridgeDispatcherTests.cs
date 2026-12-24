@@ -1,5 +1,6 @@
 using System.Text.Json;
 using DbView.Core.Bridge;
+using DbView.Core.Schema;
 using DbView.Host.Bridge;
 using DbView.Host.Bridge.Handlers;
 using DbView.Host.Security;
@@ -141,6 +142,36 @@ public sealed class BridgeDispatcherTests
         Assert.Equal(BridgeErrorCodes.Cancelled, error.Code);
     }
 
+    [Fact]
+    public async Task DispatchAsync_SchemaProviderException_MapsErrorCodeAndMessage()
+    {
+        var dispatcher = new BridgeDispatcher(
+            new BridgeOriginPolicy(),
+            [new ThrowingHandler("sqlite.openPath", new SchemaProviderException(BridgeErrorCodes.InvalidDatabaseFile, "Archivo SQLite inválido."))]);
+
+        const string requestJson = """{"protocolVersion":"1.0","id":"88","kind":"request","type":"sqlite.openPath"}""";
+        var responseJson = await dispatcher.DispatchAsync("https://app.local/index.html", requestJson, CancellationToken.None);
+
+        var error = DeserializeError(responseJson);
+        Assert.Equal(BridgeErrorCodes.InvalidDatabaseFile, error.Code);
+        Assert.Equal("Archivo SQLite inválido.", error.Message);
+    }
+
+    [Fact]
+    public async Task DispatchAsync_WithRequestContext_ForwardsDroppedFilePathsToHandler()
+    {
+        var spyHandler = new SpyHandler("sqlite.openDropped");
+        var dispatcher = new BridgeDispatcher(new BridgeOriginPolicy(), [spyHandler]);
+        const string requestJson = """{"protocolVersion":"1.0","id":"90","kind":"request","type":"sqlite.openDropped"}""";
+        var context = new BridgeRequestContext([@"C:\data\sample.sqlite"]);
+
+        var responseJson = await dispatcher.DispatchAsync("https://app.local/index.html", requestJson, context, CancellationToken.None);
+
+        Assert.NotNull(responseJson);
+        Assert.True(spyHandler.WasInvoked);
+        Assert.Equal([@"C:\data\sample.sqlite"], spyHandler.LastContext?.DroppedFilePaths);
+    }
+
     private static BridgeError DeserializeError(string? responseJson)
     {
         Assert.NotNull(responseJson);
@@ -155,10 +186,15 @@ public sealed class BridgeDispatcherTests
     {
         public string CommandType => commandType;
         public bool WasInvoked { get; private set; }
+        public BridgeRequestContext? LastContext { get; private set; }
 
-        public Task<BridgeCommandResult> HandleAsync(BridgeEnvelope request, CancellationToken cancellationToken)
+        public Task<BridgeCommandResult> HandleAsync(
+            BridgeEnvelope request,
+            BridgeRequestContext context,
+            CancellationToken cancellationToken)
         {
             WasInvoked = true;
+            LastContext = context;
             return Task.FromResult(BridgeCommandResult.Success(BridgeMessageTypes.HostPong));
         }
     }
@@ -167,7 +203,10 @@ public sealed class BridgeDispatcherTests
     {
         public string CommandType => commandType;
 
-        public Task<BridgeCommandResult> HandleAsync(BridgeEnvelope request, CancellationToken cancellationToken) =>
+        public Task<BridgeCommandResult> HandleAsync(
+            BridgeEnvelope request,
+            BridgeRequestContext context,
+            CancellationToken cancellationToken) =>
             Task.FromException<BridgeCommandResult>(exception);
     }
 }

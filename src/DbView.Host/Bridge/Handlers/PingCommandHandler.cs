@@ -16,6 +16,7 @@ public sealed class PingCommandHandler : IBridgeCommandHandler
 
     public Task<BridgeCommandResult> HandleAsync(
         BridgeEnvelope request,
+        BridgeRequestContext context,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

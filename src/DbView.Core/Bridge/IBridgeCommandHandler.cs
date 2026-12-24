@@ -7,5 +7,8 @@ public interface IBridgeCommandHandler
 {
     string CommandType { get; }
 
-    Task<BridgeCommandResult> HandleAsync(BridgeEnvelope request, CancellationToken cancellationToken);
+    Task<BridgeCommandResult> HandleAsync(
+        BridgeEnvelope request,
+        BridgeRequestContext context,
+        CancellationToken cancellationToken);
 }

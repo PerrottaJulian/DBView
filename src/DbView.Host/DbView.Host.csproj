@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\DbView.Core\DbView.Core.csproj" />
+    <ProjectReference Include="..\DbView.Providers.Sqlite\DbView.Providers.Sqlite.csproj" />
   </ItemGroup>
 
   <ItemGroup>
