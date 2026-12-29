@@ -32,6 +32,8 @@ export interface ErRelationEdgeData extends Record<string, unknown> {
   labelText: string;
   isActive: boolean;
   isMuted: boolean;
+  isSelfLoop: boolean;
+  selfLoopIndex: number;
 }
 
 export type ErRelationFlowEdge = Edge<ErRelationEdgeData, 'erRelation'>;
@@ -130,6 +132,7 @@ export function buildErGraphModel(
   }
 
   const edges: ErRelationFlowEdge[] = [];
+  const selfLoopCounters = new Map<string, number>();
   let tableCount = 0;
   let viewCount = 0;
 
@@ -145,10 +148,17 @@ export function buildErGraphModel(
         return;
       }
 
+      const isSelfLoop = fk.sourceObjectId === fk.targetObjectId;
+      let selfLoopIndex = 0;
+      if (isSelfLoop) {
+        selfLoopIndex = selfLoopCounters.get(fk.sourceObjectId) ?? 0;
+        selfLoopCounters.set(fk.sourceObjectId, selfLoopIndex + 1);
+      }
+
       adjacencyMap.get(fk.sourceObjectId)?.add(fk.targetObjectId);
       adjacencyMap.get(fk.targetObjectId)?.add(fk.sourceObjectId);
       degreeMap.set(fk.sourceObjectId, (degreeMap.get(fk.sourceObjectId) ?? 0) + 1);
-      if (fk.sourceObjectId !== fk.targetObjectId) {
+      if (!isSelfLoop) {
         degreeMap.set(fk.targetObjectId, (degreeMap.get(fk.targetObjectId) ?? 0) + 1);
       }
 
@@ -163,6 +173,8 @@ export function buildErGraphModel(
           labelText: formatRelationMicroLabel(fk),
           isActive: false,
           isMuted: false,
+          isSelfLoop,
+          selfLoopIndex,
         },
       });
     });

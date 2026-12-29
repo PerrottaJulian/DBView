@@ -222,7 +222,7 @@ function ErDiagramInner({
         const isMuted = hasFocusFilter && !isActive;
         return {
           ...edge,
-          zIndex: isActive ? 20 : 1,
+          zIndex: 0,
           data: edge.data
             ? {
                 ...edge.data,
@@ -281,29 +281,38 @@ function ErDiagramInner({
 
   const zoomPercent = Math.round(zoom * 100);
 
+  const clearHoverState = useCallback(() => {
+    setHoveredEdgeId(null);
+    setHoveredFk(null);
+  }, []);
+
   return (
-    <div className={styles.canvasRoot} data-testid="er-canvas">
+    <div
+      className={styles.canvasRoot}
+      data-testid="er-canvas"
+      onMouseLeave={clearHoverState}
+    >
       <svg className={styles.markerDefs} aria-hidden="true">
         <defs>
           <marker id="er-one" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
-            <path d="M8 2v8" fill="none" className={styles.markerStrokeDefault} strokeWidth="1.4" />
+            <path d="M4 2v8" fill="none" className={styles.markerStrokeDefault} strokeWidth="1.4" />
           </marker>
           <marker id="er-one-active" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
-            <path d="M8 2v8" fill="none" className={styles.markerStrokeActive} strokeWidth="1.8" />
+            <path d="M4 2v8" fill="none" className={styles.markerStrokeActive} strokeWidth="1.8" />
           </marker>
-          <marker id="er-many" viewBox="0 0 14 14" refX="2" refY="7" markerWidth="12" markerHeight="12" orient="auto-start-reverse">
+          <marker id="er-many" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="12" markerHeight="12" orient="auto-start-reverse">
             <path d="M12 2L3 7l9 5" fill="none" className={styles.markerStrokeDefault} strokeWidth="1.4" />
           </marker>
-          <marker id="er-many-active" viewBox="0 0 14 14" refX="2" refY="7" markerWidth="12" markerHeight="12" orient="auto-start-reverse">
+          <marker id="er-many-active" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="12" markerHeight="12" orient="auto-start-reverse">
             <path d="M12 2L3 7l9 5" fill="none" className={styles.markerStrokeActive} strokeWidth="1.8" />
           </marker>
-          <marker id="er-zero-many" viewBox="0 0 18 14" refX="2" refY="7" markerWidth="14" markerHeight="12" orient="auto-start-reverse">
-            <path d="M10 2L2 7l8 5" fill="none" className={styles.markerStrokeDefault} strokeWidth="1.35" />
-            <circle cx="13" cy="7" r="2.6" className={`${styles.markerStrokeDefault} ${styles.markerFillCanvas}`} strokeWidth="1.35" />
+          <marker id="er-zero-many" viewBox="0 0 18 14" refX="16" refY="7" markerWidth="14" markerHeight="12" orient="auto-start-reverse">
+            <path d="M15 2L7 7l8 5" fill="none" className={styles.markerStrokeDefault} strokeWidth="1.35" />
+            <circle cx="4" cy="7" r="2.6" className={`${styles.markerStrokeDefault} ${styles.markerFillCanvas}`} strokeWidth="1.35" />
           </marker>
-          <marker id="er-zero-many-active" viewBox="0 0 18 14" refX="2" refY="7" markerWidth="14" markerHeight="12" orient="auto-start-reverse">
-            <path d="M10 2L2 7l8 5" fill="none" className={styles.markerStrokeActive} strokeWidth="1.75" />
-            <circle cx="13" cy="7" r="2.6" className={`${styles.markerStrokeActive} ${styles.markerFillCanvas}`} strokeWidth="1.75" />
+          <marker id="er-zero-many-active" viewBox="0 0 18 14" refX="16" refY="7" markerWidth="14" markerHeight="12" orient="auto-start-reverse">
+            <path d="M15 2L7 7l8 5" fill="none" className={styles.markerStrokeActive} strokeWidth="1.75" />
+            <circle cx="4" cy="7" r="2.6" className={`${styles.markerStrokeActive} ${styles.markerFillCanvas}`} strokeWidth="1.75" />
           </marker>
         </defs>
       </svg>
@@ -315,10 +324,19 @@ function ErDiagramInner({
         edgeTypes={EDGE_TYPES}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
-        onNodeClick={(_event, node) => onSelectObject(node.id)}
-        onPaneClick={() => onSelectObject(null)}
+        onNodeClick={(_event, node) => {
+          clearHoverState();
+          onSelectObject(node.id);
+        }}
+        onPaneClick={() => {
+          clearHoverState();
+          onSelectObject(null);
+        }}
+        onMoveStart={clearHoverState}
         onEdgeMouseEnter={(_event, edge) => setHoveredEdgeId(edge.id)}
-        onEdgeMouseLeave={() => setHoveredEdgeId(null)}
+        onEdgeMouseLeave={(_event, edge) =>
+          setHoveredEdgeId((prev) => (prev === edge.id ? null : prev))
+        }
         forceColorMode={theme}
         minZoom={0.1}
         maxZoom={2}

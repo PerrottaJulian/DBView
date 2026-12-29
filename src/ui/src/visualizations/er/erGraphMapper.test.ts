@@ -32,6 +32,37 @@ describe('erGraphMapper', () => {
     );
     expect(selfEdge).toBeDefined();
     expect(selfEdge?.data?.labelText).toBe('jefe_id → id');
+    expect(selfEdge?.data?.isSelfLoop).toBe(true);
+    expect(selfEdge?.data?.selfLoopIndex).toBe(0);
+
+    const normalEdge = model.edges.find(
+      (edge) => edge.source === 'main.pedidos' && edge.target === 'main.clientes',
+    );
+    expect(normalEdge?.data?.isSelfLoop).toBe(false);
+  });
+
+  it('staggers selfLoopIndex when a table has multiple self-referencing foreign keys', () => {
+    const schema = createVentasFixtureSchema();
+    const empleados = schema.objects.find((obj) => obj.name === 'empleados')!;
+    empleados.foreignKeys.push({
+      name: 'fk_empleados_mentor',
+      sourceObjectId: 'main.empleados',
+      sourceSchema: 'main',
+      sourceTable: 'empleados',
+      sourceColumns: ['mentor_id'],
+      targetObjectId: 'main.empleados',
+      targetSchema: 'main',
+      targetTable: 'empleados',
+      targetColumns: ['id'],
+      isNullable: true,
+    });
+
+    const model = buildErGraphModel(schema, 'all');
+    const selfEdges = model.edges.filter(
+      (edge) => edge.source === 'main.empleados' && edge.target === 'main.empleados',
+    );
+    expect(selfEdges).toHaveLength(2);
+    expect(selfEdges.map((edge) => edge.data?.selfLoopIndex)).toEqual([0, 1]);
   });
 
   it('caps node height estimation at 12 visible columns when collapsed and expands when requested', () => {
