@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Background,
-  BackgroundVariant,
   MiniMap,
   ReactFlow,
   ReactFlowProvider,
@@ -10,7 +8,10 @@ import {
   useReactFlow,
   useViewport,
 } from '@xyflow/react';
-import { FitViewIcon, MapIcon, MinusIcon, PlusIcon } from '../../components/Icons';
+import { getThemeDefinition } from '../../themes/registry';
+import { CanvasBackground } from '../shared/CanvasBackground';
+import { CanvasControls } from '../shared/CanvasControls';
+import { shouldIgnoreCanvasShortcut } from '../shared/keyboardGuards';
 import type { VisualizationModeProps } from '../types';
 import { computeErLayout } from './elkWorkerClient';
 import {
@@ -54,8 +55,24 @@ function ErDiagramInner({
   const [expandedObjectIds, setExpandedObjectIds] = useState<Set<string>>(() => new Set());
   const [hoveredEdgeId, setHoveredEdgeId] = useState<string | null>(null);
   const [hoveredFk, setHoveredFk] = useState<{ objectId: string; columnName: string } | null>(null);
+  const [prevDetailLevel, setPrevDetailLevel] = useState(detailLevel);
   const [showMiniMap, setShowMiniMap] = useState<boolean>(schema.objects.length >= 40);
   const positionsRef = useRef<Map<string, { x: number; y: number }>>(new Map());
+  const expandedObjectIdsRef = useRef<Set<string>>(expandedObjectIds);
+
+  useEffect(() => {
+    expandedObjectIdsRef.current = expandedObjectIds;
+  }, [expandedObjectIds]);
+
+  if (prevDetailLevel !== detailLevel) {
+    setPrevDetailLevel(detailLevel);
+    if (hoveredEdgeId !== null) {
+      setHoveredEdgeId(null);
+    }
+    if (hoveredFk !== null) {
+      setHoveredFk(null);
+    }
+  }
 
   const handleToggleExpand = useCallback((objectId: string) => {
     setExpandedObjectIds((prev) => {
@@ -103,7 +120,11 @@ function ErDiagramInner({
     });
 
     const layoutNodes = schema.objects.map((obj) => {
-      const dims = estimateNodeDimensions(obj, detailLevel, false);
+      const dims = estimateNodeDimensions(
+        obj,
+        detailLevel,
+        expandedObjectIdsRef.current.has(obj.id),
+      );
       return { id: obj.id, width: dims.width, height: dims.height };
     });
     const layoutEdges: { id: string; source: string; target: string }[] = [];
@@ -238,14 +259,7 @@ function ErDiagramInner({
   // Keyboard shortcuts for canvas zoom, fit and clear selection.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
+      if (shouldIgnoreCanvasShortcut(event)) {
         return;
       }
 
@@ -337,7 +351,7 @@ function ErDiagramInner({
         onEdgeMouseLeave={(_event, edge) =>
           setHoveredEdgeId((prev) => (prev === edge.id ? null : prev))
         }
-        forceColorMode={theme}
+        forceColorMode={getThemeDefinition(theme).colorScheme}
         minZoom={0.1}
         maxZoom={2}
         fitViewOptions={FIT_VIEW_OPTIONS}
@@ -346,7 +360,7 @@ function ErDiagramInner({
         elementsSelectable
         proOptions={{ hideAttribution: true }}
       >
-        <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
+        <CanvasBackground theme={theme} />
         {showMiniMap && (
           <MiniMap
             className={styles.miniMap}
@@ -366,60 +380,22 @@ function ErDiagramInner({
         </div>
       )}
 
-      <div className={styles.controlsBar} role="toolbar" aria-label="Controles del diagrama">
-        <button
-          type="button"
-          className={styles.controlButton}
-          aria-label="Alejar"
-          title="Alejar (-)"
-          onClick={() => void zoomOut({ duration: 150 })}
-        >
-          <MinusIcon size={14} />
-        </button>
-        <button
-          type="button"
-          className={`${styles.controlButton} ${styles.zoomReadout}`}
-          aria-label={`Zoom actual ${zoomPercent}%. Restablecer a 100%`}
-          title="Restablecer zoom a 100% (0)"
-          onClick={() => void zoomTo(1, { duration: 150 })}
-          data-testid="er-zoom-readout"
-        >
-          {zoomPercent}%
-        </button>
-        <button
-          type="button"
-          className={styles.controlButton}
-          aria-label="Acercar"
-          title="Acercar (+)"
-          onClick={() => void zoomIn({ duration: 150 })}
-        >
-          <PlusIcon size={14} />
-        </button>
-        <span className={styles.controlDivider} aria-hidden="true" />
-        <button
-          type="button"
-          className={styles.controlButton}
-          title="Encuadrar todo el diagrama (F)"
-          onClick={() => void fitView(FIT_VIEW_OPTIONS)}
-        >
-          <FitViewIcon size={14} />
-          <span>Encuadrar</span>
-        </button>
-        <button
-          type="button"
-          className={`${styles.controlButton} ${showMiniMap ? styles.controlButtonActive : ''}`}
-          aria-label={showMiniMap ? 'Ocultar minimapa' : 'Mostrar minimapa'}
-          aria-pressed={showMiniMap}
-          title="Mostrar u ocultar minimapa"
-          onClick={() => setShowMiniMap((prev) => !prev)}
-        >
-          <MapIcon size={14} />
-        </button>
-      </div>
-
-      <div className={styles.telemetry} data-testid="er-telemetry" aria-live="polite">
-        {formatTelemetry(baseModel.tableCount, baseModel.viewCount, baseModel.relationCount)}
-      </div>
+      <CanvasControls
+        zoomPercent={zoomPercent}
+        onZoomIn={() => void zoomIn({ duration: 150 })}
+        onZoomOut={() => void zoomOut({ duration: 150 })}
+        onResetZoom={() => void zoomTo(1, { duration: 150 })}
+        onFitView={() => void fitView(FIT_VIEW_OPTIONS)}
+        showMiniMap={showMiniMap}
+        onToggleMiniMap={() => setShowMiniMap((prev) => !prev)}
+        telemetryText={formatTelemetry(
+          baseModel.tableCount,
+          baseModel.viewCount,
+          baseModel.relationCount,
+        )}
+        zoomReadoutTestId="er-zoom-readout"
+        telemetryTestId="er-telemetry"
+      />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DatabaseSchema } from '../bridge/protocol';
 import type { ThemeId } from '../visualizations/types';
 import {
@@ -6,10 +6,9 @@ import {
   DatabaseIcon,
   FolderOpenIcon,
   LockIcon,
-  MoonIcon,
-  SunIcon,
   WarningIcon,
 } from './Icons';
+import { ThemePicker } from './ThemePicker';
 import styles from './TopBar.module.css';
 
 export interface TopBarProps {
@@ -18,7 +17,7 @@ export interface TopBarProps {
   environmentMode: 'webview2' | 'mock';
   isBusy: boolean;
   onOpenClick: () => void;
-  onToggleTheme: () => void;
+  onSelectTheme: (theme: ThemeId) => void;
 }
 
 export function TopBar({
@@ -27,11 +26,19 @@ export function TopBar({
   environmentMode,
   isBusy,
   onOpenClick,
-  onToggleTheme,
+  onSelectTheme,
 }: TopBarProps) {
   const [warningsOpenForSchema, setWarningsOpenForSchema] = useState<DatabaseSchema | null>(null);
   const warningsRef = useRef<HTMLDivElement>(null);
+  const warningsTriggerRef = useRef<HTMLButtonElement>(null);
   const warningsOpen = schema !== null && warningsOpenForSchema === schema;
+
+  const closeWarnings = useCallback((restoreFocus: boolean) => {
+    setWarningsOpenForSchema(null);
+    if (restoreFocus) {
+      warningsTriggerRef.current?.focus();
+    }
+  }, []);
 
   useEffect(() => {
     if (!warningsOpen) {
@@ -40,23 +47,25 @@ export function TopBar({
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setWarningsOpenForSchema(null);
+        event.preventDefault();
+        event.stopPropagation();
+        closeWarnings(true);
       }
     };
 
     const onPointerDown = (event: MouseEvent) => {
       if (warningsRef.current && !warningsRef.current.contains(event.target as Node)) {
-        setWarningsOpenForSchema(null);
+        closeWarnings(false);
       }
     };
 
-    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('mousedown', onPointerDown);
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('mousedown', onPointerDown);
     };
-  }, [warningsOpen]);
+  }, [warningsOpen, closeWarnings]);
 
   const warningCount = schema?.warnings.length ?? 0;
 
@@ -96,6 +105,7 @@ export function TopBar({
         {schema && warningCount > 0 && (
           <div className={styles.warningsWrapper} ref={warningsRef}>
             <button
+              ref={warningsTriggerRef}
               type="button"
               className={styles.warningsButton}
               aria-expanded={warningsOpen}
@@ -116,7 +126,7 @@ export function TopBar({
                     type="button"
                     className={styles.iconButton}
                     aria-label="Cerrar advertencias"
-                    onClick={() => setWarningsOpenForSchema(null)}
+                    onClick={() => closeWarnings(true)}
                   >
                     <CloseIcon size={14} />
                   </button>
@@ -143,15 +153,7 @@ export function TopBar({
             Modo simulado
           </span>
         )}
-        <button
-          type="button"
-          className={styles.iconButton}
-          onClick={onToggleTheme}
-          aria-label={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-          title={theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}
-        >
-          {theme === 'dark' ? <SunIcon size={16} /> : <MoonIcon size={16} />}
-        </button>
+        <ThemePicker theme={theme} onSelectTheme={onSelectTheme} />
       </div>
     </header>
   );

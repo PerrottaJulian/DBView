@@ -7,8 +7,11 @@ import { DragDropOverlay } from './components/DragDropOverlay';
 import { EmptyState } from './components/EmptyState';
 import { ErrorOverlay, LoadingOverlay } from './components/StatusFeedback';
 import { TopBar } from './components/TopBar';
-import { getVisualizationMode } from './visualizations/registry';
-import type { ThemeId } from './visualizations/types';
+import { ViewControlCapsule } from './components/ViewControlCapsule';
+import { resolveInitialTheme, THEME_STORAGE_KEY } from './themes/registry';
+import { getVisualizationMode, listVisualizationModes } from './visualizations/registry';
+import { shouldIgnoreCanvasShortcut } from './visualizations/shared/keyboardGuards';
+import type { DetailLevel, ThemeId, VisualizationModeId } from './visualizations/types';
 
 export interface AppProps {
   client?: BridgeClient;
@@ -32,21 +35,6 @@ function getFallbackClient(): BridgeClient {
   return fallbackClient;
 }
 
-function getInitialTheme(): ThemeId {
-  if (typeof window !== 'undefined') {
-    const saved = window.localStorage?.getItem('dbview.theme');
-    if (saved === 'light' || saved === 'dark') {
-      return saved;
-    }
-
-    if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
-      return 'dark';
-    }
-  }
-
-  return 'light';
-}
-
 function applyThemeWithoutTransition(theme: ThemeId): void {
   const root = document.documentElement;
   root.classList.add('theme-switching');
@@ -59,7 +47,9 @@ function applyThemeWithoutTransition(theme: ThemeId): void {
 
 export function App({ client }: AppProps) {
   const activeClient = client ?? getFallbackClient();
-  const [theme, setTheme] = useState<ThemeId>(getInitialTheme);
+  const [theme, setTheme] = useState<ThemeId>(resolveInitialTheme);
+  const [activeModeId, setActiveModeId] = useState<VisualizationModeId>('er');
+  const [detailLevel, setDetailLevel] = useState<DetailLevel>('all');
   const [recents, setRecents] = useState<RecentConnectionEntry[]>([]);
   const [schema, setSchema] = useState<DatabaseSchema | null>(null);
   const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
@@ -73,7 +63,7 @@ export function App({ client }: AppProps) {
   useEffect(() => {
     applyThemeWithoutTransition(theme);
     try {
-      window.localStorage?.setItem('dbview.theme', theme);
+      window.localStorage?.setItem(THEME_STORAGE_KEY, theme);
     } catch {
       // Ignore storage quota/privacy restrictions.
     }
@@ -271,7 +261,52 @@ export function App({ client }: AppProps) {
     [],
   );
 
-  const activeMode = getVisualizationMode('er');
+  // Global view shortcuts (1/2/3 for detail level, M to cycle visualization mode).
+  useEffect(() => {
+    if (!schema || errorState) {
+      return;
+    }
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        shouldIgnoreCanvasShortcut(event)
+      ) {
+        return;
+      }
+
+      if (event.key === '1') {
+        event.preventDefault();
+        setDetailLevel('names');
+      } else if (event.key === '2') {
+        event.preventDefault();
+        setDetailLevel('keys');
+      } else if (event.key === '3') {
+        event.preventDefault();
+        setDetailLevel('all');
+      } else if (event.key === 'm' || event.key === 'M') {
+        const availableModes = listVisualizationModes();
+        if (availableModes.length > 1) {
+          event.preventDefault();
+          setActiveModeId((current) => {
+            const currentIndex = availableModes.findIndex((mode) => mode.id === current);
+            const nextIndex = currentIndex >= 0 ? (currentIndex + 1) % availableModes.length : 0;
+            return availableModes[nextIndex]!.id;
+          });
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [schema, errorState]);
+
+  const modes = listVisualizationModes();
+  const activeMode = getVisualizationMode(activeModeId) ?? getVisualizationMode('er') ?? modes[0];
   const ActiveModeComponent = activeMode?.Component;
   const activeBusyMessage = isLoading ? loadingMessage : layoutBusyMessage;
 
@@ -283,19 +318,28 @@ export function App({ client }: AppProps) {
         environmentMode={activeClient.environmentMode}
         isBusy={isLoading}
         onOpenClick={() => void handleOpenDialog()}
-        onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+        onSelectTheme={setTheme}
       />
 
       <div className={styles.workspace}>
         {schema && ActiveModeComponent ? (
-          <ActiveModeComponent
-            schema={schema}
-            detailLevel="all"
-            selectedObjectId={selectedObjectId}
-            onSelectObject={setSelectedObjectId}
-            theme={theme}
-            onLayoutStateChange={handleLayoutStateChange}
-          />
+          <>
+            <ActiveModeComponent
+              schema={schema}
+              detailLevel={detailLevel}
+              selectedObjectId={selectedObjectId}
+              onSelectObject={setSelectedObjectId}
+              theme={theme}
+              onLayoutStateChange={handleLayoutStateChange}
+            />
+            <ViewControlCapsule
+              modes={modes}
+              activeModeId={activeMode?.id ?? activeModeId}
+              detailLevel={detailLevel}
+              onSelectMode={setActiveModeId}
+              onSelectDetailLevel={setDetailLevel}
+            />
+          </>
         ) : (
           <EmptyState
             recents={recents}

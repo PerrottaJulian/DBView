@@ -11,6 +11,19 @@
   background-size: 20px 20px;
 }
 
+:global([data-theme='blueprint']) .container {
+  background-image:
+    linear-gradient(to right, var(--grid-line-major) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line-major) 1px, transparent 1px),
+    linear-gradient(to right, var(--grid-line-minor) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line-minor) 1px, transparent 1px);
+  background-size:
+    120px 120px,
+    120px 120px,
+    24px 24px,
+    24px 24px;
+}
+
 .card {
   width: min(560px, 100%);
   padding: var(--space-6);
@@ -57,7 +70,7 @@
   gap: var(--space-3);
   padding: var(--space-6) var(--space-4);
   border-radius: var(--radius-md);
-  border: 1px dashed var(--border-strong);
+  border: var(--border-width-default) dashed var(--border-strong);
   background-color: var(--bg-elevated);
   text-align: center;
 }

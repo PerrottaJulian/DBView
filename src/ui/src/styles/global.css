@@ -1,3 +1,7 @@
+:root {
+  interpolate-size: allow-keywords;
+}
+
 *,
 *::before,
 *::after {
@@ -40,6 +44,10 @@ button:active:not(:disabled) {
   outline-offset: 2px;
 }
 
+[data-theme='high-contrast'] [data-icon='true'] {
+  stroke-width: 2px;
+}
+
 .theme-switching *,
 .theme-switching *::before,
 .theme-switching *::after {
@@ -68,12 +76,15 @@ button:active:not(:disabled) {
   outline: none;
 }
 
-.react-flow__pane.draggable {
+.react-flow__pane.draggable,
+.react-flow__pane.draggable::before {
   cursor: default;
 }
 
 .react-flow__pane.dragging,
-.react-flow__pane.draggable:active {
+.react-flow__pane.dragging::before,
+.react-flow__pane.draggable:active,
+.react-flow__pane.draggable:active::before {
   cursor: grabbing;
 }
 

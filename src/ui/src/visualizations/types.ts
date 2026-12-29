@@ -1,11 +1,12 @@
 import type { ComponentType } from 'react';
 import type { DatabaseSchema } from '../bridge/protocol';
+import type { ThemeId } from '../themes/registry';
+
+export type { ThemeId };
 
 export type VisualizationModeId = 'er' | (string & {});
 
 export type DetailLevel = 'names' | 'keys' | 'all';
-
-export type ThemeId = 'light' | 'dark';
 
 export interface VisualizationModeProps {
   schema: DatabaseSchema;
@@ -19,6 +20,7 @@ export interface VisualizationModeProps {
 export interface VisualizationModeDefinition {
   id: VisualizationModeId;
   label: string;
+  shortLabel: string;
   description: string;
   Component: ComponentType<VisualizationModeProps>;
 }

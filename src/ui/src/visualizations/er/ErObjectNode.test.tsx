@@ -32,7 +32,7 @@ function renderNode(
     ...overrides,
   };
 
-  render(
+  const view = render(
     <ReactFlowProvider>
       <ErObjectNode
         id={schemaObject.id}
@@ -53,7 +53,7 @@ function renderNode(
     </ReactFlowProvider>,
   );
 
-  return { onToggleExpand, onHoverFkColumn };
+  return { ...view, onToggleExpand, onHoverFkColumn };
 }
 
 describe('ErObjectNode', () => {
@@ -86,12 +86,90 @@ describe('ErObjectNode', () => {
     expect(screen.getByText('v_resumen_ventas')).toBeInTheDocument();
   });
 
-  it('shows Spanish fallback when keys detail level has no defined keys', () => {
+  it('shows only header with column count for tables and VISTA badge for views when detailLevel is names', () => {
+    const schema = createVentasFixtureSchema();
+    const pedidos = schema.objects.find((obj) => obj.name === 'pedidos')!;
+    const view = schema.objects.find((obj) => obj.name === 'v_resumen_ventas')!;
+
+    const { unmount } = renderNode(pedidos, { detailLevel: 'names' });
+    expect(screen.getByText('pedidos')).toBeInTheDocument();
+    expect(screen.getByTitle('14 columnas')).toHaveTextContent('14');
+    expect(document.querySelectorAll('[data-column-name]')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: /columnas más/i })).not.toBeInTheDocument();
+    expect(screen.queryByText('Sin claves definidas')).not.toBeInTheDocument();
+
+    unmount();
+
+    renderNode(view, { detailLevel: 'names' });
+    expect(screen.getByText('v_resumen_ventas')).toBeInTheDocument();
+    expect(screen.getByText('VISTA')).toBeInTheDocument();
+    expect(document.querySelectorAll('[data-column-name]')).toHaveLength(0);
+    expect(screen.queryByText('Sin claves definidas')).not.toBeInTheDocument();
+  });
+
+  it('uses singular Spanish column count tooltip when a table has exactly one column', () => {
+    const singleColumnTable: SchemaObject = {
+      id: 'main.flags',
+      schema: 'main',
+      name: 'flags',
+      kind: 'table',
+      columns: [
+        {
+          ordinal: 0,
+          name: 'id',
+          dataType: 'INTEGER',
+          isNullable: false,
+          isPrimaryKey: true,
+          primaryKeyOrdinal: 1,
+          isForeignKey: false,
+          isUnique: false,
+          defaultValue: null,
+          comment: null,
+        },
+      ],
+      foreignKeys: [],
+      indexes: [],
+    };
+
+    renderNode(singleColumnTable, { detailLevel: 'names' });
+    expect(screen.getByTitle('1 columna')).toHaveTextContent('1');
+  });
+
+  it('shows only PK/FK/UK columns for pedidos when detailLevel is keys and omits non-key columns', () => {
+    const schema = createVentasFixtureSchema();
+    const pedidos = schema.objects.find((obj) => obj.name === 'pedidos')!;
+
+    renderNode(pedidos, { detailLevel: 'keys' });
+
+    const renderedColumns = Array.from(document.querySelectorAll('[data-column-name]')).map((el) =>
+      el.getAttribute('data-column-name'),
+    );
+    expect(renderedColumns).toEqual([
+      'id',
+      'numero_comprobante',
+      'cliente_id',
+      'direccion_envio_id',
+      'direccion_facturacion_id',
+      'vendedor_id',
+    ]);
+    expect(screen.queryByText('fecha_emision')).not.toBeInTheDocument();
+    expect(screen.queryByText('subtotal')).not.toBeInTheDocument();
+    expect(screen.queryByText('observaciones')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /columnas más/i })).not.toBeInTheDocument();
+  });
+
+  it('shows Spanish fallback when keys detail level has no defined keys for auditoria_raw and v_resumen_ventas', () => {
     const schema = createVentasFixtureSchema();
     const sinClaves = schema.objects.find((obj) => obj.name === 'auditoria_raw')!;
+    const view = schema.objects.find((obj) => obj.name === 'v_resumen_ventas')!;
 
-    renderNode(sinClaves, { detailLevel: 'keys' });
+    const { unmount } = renderNode(sinClaves, { detailLevel: 'keys' });
+    expect(screen.getByText('Sin claves definidas')).toBeInTheDocument();
 
+    unmount();
+
+    renderNode(view, { detailLevel: 'keys' });
+    expect(screen.getByText('VISTA')).toBeInTheDocument();
     expect(screen.getByText('Sin claves definidas')).toBeInTheDocument();
   });
 

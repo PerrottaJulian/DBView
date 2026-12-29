@@ -101,7 +101,10 @@ function ErObjectNodeComponent({ data }: NodeProps<ErObjectFlowNode>) {
             <span>VISTA</span>
           </span>
         ) : (
-          <span className={styles.columnCount} title={`${schemaObject.columns.length} columnas`}>
+          <span
+            className={styles.columnCount}
+            title={`${schemaObject.columns.length} ${schemaObject.columns.length === 1 ? 'columna' : 'columnas'}`}
+          >
             {schemaObject.columns.length}
           </span>
         )}

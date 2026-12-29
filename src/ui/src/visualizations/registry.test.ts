@@ -10,6 +10,7 @@ describe('VisualizationRegistry', () => {
     const er = getVisualizationMode('er');
     expect(er).toBeDefined();
     expect(er?.label).toBe('Diagrama ER');
+    expect(er?.shortLabel).toBe('ER');
     expect(listVisualizationModes().some((mode) => mode.id === 'er')).toBe(true);
   });
 
@@ -18,11 +19,13 @@ describe('VisualizationRegistry', () => {
     registerVisualizationMode({
       id: 'constellation-test',
       label: 'Constelación Test',
+      shortLabel: 'Constelación',
       description: 'Modo de prueba',
       Component: DummyMode,
     });
 
     expect(getVisualizationMode('er')?.label).toBe('Diagrama ER');
     expect(getVisualizationMode('constellation-test')?.label).toBe('Constelación Test');
+    expect(getVisualizationMode('constellation-test')?.shortLabel).toBe('Constelación');
   });
 });

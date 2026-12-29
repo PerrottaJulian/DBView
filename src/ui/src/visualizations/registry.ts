@@ -18,6 +18,7 @@ export function listVisualizationModes(): VisualizationModeDefinition[] {
 registerVisualizationMode({
   id: 'er',
   label: 'Diagrama ER',
+  shortLabel: 'ER',
   description: 'Entidades y relaciones ortogonales con layout automático.',
   Component: ErDiagramView,
 });
