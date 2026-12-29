@@ -1,3 +1,4 @@
+import { ConstellationView } from './constellation/ConstellationView';
 import { ErDiagramView } from './er/ErDiagramView';
 import type { VisualizationModeDefinition, VisualizationModeId } from './types';
 
@@ -21,4 +22,12 @@ registerVisualizationMode({
   shortLabel: 'ER',
   description: 'Entidades y relaciones ortogonales con layout automático.',
   Component: ErDiagramView,
+});
+
+registerVisualizationMode({
+  id: 'constellation',
+  label: 'Constelación',
+  shortLabel: 'Constelación',
+  description: 'Mapa topológico de clústeres y tablas núcleo.',
+  Component: ConstellationView,
 });

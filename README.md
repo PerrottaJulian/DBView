@@ -7,8 +7,13 @@
 
 ## Estado actual
 
-- **Fase actual:** Fase 2 — SQLite de solo lectura + Diagrama ER completada e integrada en `main` (modelo intermedio `DatabaseSchema`, `DbView.Providers.Sqlite`, apertura por diálogo nativo y *drag & drop*, historial reciente no sensible en `%AppData%\DbView`, Diagrama ER con `@xyflow/react` + `elkjs` en Web Worker, tests xUnit, Vitest y Playwright E2E).
-- **Próximo hito:** Fase 3 — Identidad visual completa (5 temas locales `OKLCH`, tipografías offline `IBM Plex`), cápsula de 3 niveles de detalle y modo **Constelación**.
+- **Fase actual:** Fase 3 — Identidad visual, Temas, Niveles de detalle y Constelación (implementada en `feat/phase-3-themes-constellation`, en verificación final antes de cierre):
+  - **5 temas locales en `OKLCH`:** Claro, Oscuro, Plano técnico (grilla ortogonal dual), Alto contraste (`WCAG AAA`, bordes `2px`/`3px` sin sombras) y Daltonismo (paleta Okabe-Ito), con selector visual (*swatches* de 2 colores) y persistencia local entre sesiones.
+  - **Tipografía `IBM Plex` 100% offline:** `IBM Plex Sans` e `IBM Plex Mono` empaquetadas localmente (`.woff2` servidos desde `https://app.local`, cero peticiones a CDN).
+  - **Cápsula flotante combinable y atajos:** permite combinar libremente el modo de visualización (**`ER`** | **`Constelación`**) con el nivel de detalle (**`Nombres`** | **`Claves`** | **`Todo`**) mediante clic o atajos rápidos (`1`, `2`, `3` y `M`), conservando el objeto seleccionado al cambiar de vista.
+  - **Modo Constelación:** vista topológica desacoplada del Diagrama ER con agrupamiento determinista en comunidades y halos, nodos circulares escalados por conectividad (hubs destacados y vistas diferenciadas), aristas curvas recortadas al perímetro y tarjeta de vista previa rápida en nivel `Todo`.
+  - **Base de Fase 2 integrada en `main`:** lectura estricta de solo lectura para SQLite (diálogo nativo y *drag & drop*), historial reciente no sensible en `%AppData%\DbView`, Diagrama ER con `@xyflow/react` + `elkjs` en Web Worker, y cobertura con xUnit, Vitest y Playwright E2E.
+- **Próximo hito:** Fase 4 — Exploración avanzada (búsqueda instantánea `Ctrl+K`, modo foco de 1 o 2 saltos y panel lateral de detalle).
 
 ---
 
@@ -26,11 +31,11 @@ Abrir la aplicación, conectar una base SQL y entender su esquema en segundos:
 
 - **Objetos soportados:** solo estructura/metadatos (**Tablas y Vistas**: columnas, tipos, nulabilidad, claves primarias/foráneas, índices, relaciones y definición SQL de vistas). *(Las muestras de datos opt-in, procedimientos almacenados y triggers quedan fuera de v1.0.)*
 - **Modos de visualización v1.0:**
-  - **Diagrama ER** (layout automático con `ELK.js` sobre `@xyflow/react`)
-  - **Constelación** (vista topológica de relaciones)
+  - **Diagrama ER** *(disponible)*: layout automático con `ELK.js` en Web Worker sobre `@xyflow/react`, con 3 niveles de detalle (`Nombres`, `Claves` y `Todo`).
+  - **Constelación** *(disponible)*: vista topológica determinista con comunidades/halos, nodos escalados por conectividad, aristas curvas y tarjeta de vista previa rápida.
   - *Post-v1:* Radial, Matriz y Catálogo.
-- **Temas locales (5):** claro, oscuro, plano técnico, alto contraste y paleta apta para daltonismo.
-- **Niveles de detalle (3):** solo nombres, solo claves (PK/FK) y todas las columnas.
+- **Temas locales (5, disponibles):** Claro, Oscuro, Plano técnico, Alto contraste y Daltonismo (paleta Okabe-Ito), con tipografías `IBM Plex Sans` e `IBM Plex Mono` 100% offline.
+- **Niveles de detalle (3, disponibles):** `Nombres`, `Claves` (PK/FK/UK) y `Todo` (todas las columnas), combinables con el modo de visualización desde la cápsula flotante o mediante los atajos `1`, `2`, `3` y `M`.
 - **Exploración:** búsqueda instantánea, modo foco (1 o 2 saltos), panel de detalle, búsqueda de rutas entre dos tablas con generación de `JOIN` SQL y exportación a imagen (`PNG` / `SVG`).
 - **Motores e importación objetivo:**
   - SQLite (`Microsoft.Data.Sqlite`, apertura en modo solo lectura por diálogo o arrastrar y soltar)
@@ -55,8 +60,8 @@ Abrir la aplicación, conectar una base SQL y entender su esquema en segundos:
 
 - **Plataforma:** Windows 10 (22H2+) y Windows 11 (`x64`), WebView2 Evergreen.
 - **Backend y Host:** C# sobre **.NET 10** (`net10.0` / `net10.0-windows`) + WinForms mínimo + `Microsoft.Web.WebView2`.
-- **Frontend:** React + TypeScript (`strict: true`) + Vite + `npm` + CSS Modules + Design Tokens.
-- **Diagramación (Fase 2+):** `@xyflow/react` + `elkjs` (en Web Worker).
+- **Frontend:** React + TypeScript (`strict: true`) + Vite + `npm` + CSS Modules + Design Tokens `OKLCH` + tipografías offline `@fontsource/ibm-plex-sans` e `@fontsource/ibm-plex-mono`.
+- **Visualización:** `@xyflow/react` + `elkjs` (en Web Worker para Diagrama ER) + motor determinista propio en TypeScript (para Constelación).
 - **Testing:** xUnit (C#), Vitest + Testing Library (React), Playwright (E2E en `tests/e2e/`).
 - **Distribución v1.0:** instalador per-user *self-contained* + ZIP portable.
 

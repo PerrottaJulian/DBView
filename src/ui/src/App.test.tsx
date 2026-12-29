@@ -5,9 +5,7 @@ import App from './App';
 import { BridgeClient } from './bridge/client';
 import { MockBridgeTransport } from './bridge/transport';
 import { THEME_STORAGE_KEY } from './themes/registry';
-import * as visualizationRegistry from './visualizations/registry';
 import * as elkWorkerClient from './visualizations/er/elkWorkerClient';
-import type { VisualizationModeDefinition, VisualizationModeProps } from './visualizations/types';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -223,37 +221,8 @@ describe('App', () => {
     client.dispose();
   });
 
-  it('cycles visualization modes via M shortcut and preserves selectedObjectId without re-fetching', async () => {
+  it('switches between ER and Constellation via capsule and M shortcut, preserving selectedObjectId and detail levels with 0 bridge calls', async () => {
     const user = userEvent.setup();
-    const erMode = visualizationRegistry.getVisualizationMode('er')!;
-
-    function MockConstellationMode({
-      detailLevel,
-      selectedObjectId,
-    }: VisualizationModeProps) {
-      return (
-        <div
-          data-testid="mock-constellation-canvas"
-          data-detail-level={detailLevel}
-          data-selected-object-id={selectedObjectId ?? ''}
-        />
-      );
-    }
-
-    const constellationMode: VisualizationModeDefinition = {
-      id: 'constellation',
-      label: 'Constelación',
-      shortLabel: 'Constelación',
-      description: 'Mapa de relaciones',
-      Component: MockConstellationMode,
-    };
-
-    const twoModes = [erMode, constellationMode];
-    vi.spyOn(visualizationRegistry, 'listVisualizationModes').mockReturnValue(twoModes);
-    vi.spyOn(visualizationRegistry, 'getVisualizationMode').mockImplementation((id) =>
-      twoModes.find((mode) => mode.id === id),
-    );
-
     const transport = new MockBridgeTransport();
     const postMessageSpy = vi.spyOn(transport, 'postMessage');
     const client = new BridgeClient(transport);
@@ -262,29 +231,74 @@ describe('App', () => {
     await user.click(await screen.findByRole('button', { name: /^ventas\.sqlite/i }));
     await screen.findByTestId('er-canvas');
 
-    const pedidosNode = document.querySelector('[data-object-id="main.pedidos"]') as HTMLElement;
-    fireEvent.click(pedidosNode);
+    const erPedidosNode = document.querySelector('[data-object-id="main.pedidos"]') as HTMLElement;
+    fireEvent.click(erPedidosNode);
     await waitFor(() => {
-      expect(pedidosNode).toHaveAttribute('data-selected', 'true');
+      expect(erPedidosNode).toHaveAttribute('data-selected', 'true');
     });
 
     const bridgeCallsAfterOpen = postMessageSpy.mock.calls.length;
 
+    // Click Constelación in capsule: switches cleanly with selectedObjectId preserved and preview card visible in 'all'.
+    const capsule = screen.getByTestId('view-control-capsule');
+    await user.click(within(capsule).getByRole('button', { name: 'Constelación' }));
+
+    expect(await screen.findByTestId('constellation-canvas')).toBeInTheDocument();
+    expect(screen.getByTestId('constellation-telemetry')).toHaveTextContent(
+      '6 tablas · 1 vista · 7 rel.',
+    );
+    expect(within(capsule).getByRole('button', { name: 'Constelación' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(
+      document.querySelector('[data-testid="constellation-node"][data-object-id="main.pedidos"]'),
+    ).toHaveAttribute('data-selected', 'true');
+    expect(screen.getByTestId('constellation-preview-card')).toHaveAttribute(
+      'data-object-id',
+      'main.pedidos',
+    );
+    expect(document.querySelectorAll('[data-testid="constellation-halo"]').length).toBeGreaterThanOrEqual(
+      3,
+    );
+
+    // Switch detail levels inside Constellation: Claves (2) shows key pills & hides preview card; Nombres (1) hides pills.
     await user.keyboard('2');
-    await user.keyboard('m');
+    await waitFor(() => {
+      expect(screen.queryByTestId('constellation-preview-card')).not.toBeInTheDocument();
+      expect(screen.getAllByTestId('constellation-key-pill').length).toBe(7);
+    });
 
-    const constellationCanvas = await screen.findByTestId('mock-constellation-canvas');
-    expect(constellationCanvas).toHaveAttribute('data-detail-level', 'keys');
-    expect(constellationCanvas).toHaveAttribute('data-selected-object-id', 'main.pedidos');
-    expect(screen.getByRole('button', { name: 'Constelación' })).toHaveAttribute('aria-pressed', 'true');
+    await user.keyboard('1');
+    await waitFor(() => {
+      expect(screen.queryByTestId('constellation-key-pill')).not.toBeInTheDocument();
+    });
 
+    // Switch theme to blueprint inside Constellation -> stacked dual grid, selection preserved.
+    await user.click(screen.getByRole('button', { name: /^Tema:/i }));
+    await user.click(screen.getByRole('menuitemradio', { name: /Plano técnico/i }));
+    expect(document.querySelectorAll('[data-testid="rf__background"]')).toHaveLength(2);
+    expect(
+      document.querySelector('[data-testid="constellation-node"][data-object-id="main.pedidos"]'),
+    ).toHaveAttribute('data-selected', 'true');
+
+    // M shortcut cycles back to ER and then again to Constellation, preserving selectedObjectId.
     await user.keyboard('M');
     expect(await screen.findByTestId('er-canvas')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'ER' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(capsule).getByRole('button', { name: 'ER' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     expect(document.querySelector('[data-object-id="main.pedidos"]')).toHaveAttribute(
       'data-selected',
       'true',
     );
+
+    await user.keyboard('m');
+    expect(await screen.findByTestId('constellation-canvas')).toBeInTheDocument();
+    expect(
+      document.querySelector('[data-testid="constellation-node"][data-object-id="main.pedidos"]'),
+    ).toHaveAttribute('data-selected', 'true');
 
     expect(postMessageSpy).toHaveBeenCalledTimes(bridgeCallsAfterOpen);
     client.dispose();
@@ -292,20 +306,6 @@ describe('App', () => {
 
   it('ignores 1/2/3/M and Escape canvas shortcuts while ThemePicker, warnings dialog, or ErrorOverlay is open', async () => {
     const user = userEvent.setup();
-    const erMode = visualizationRegistry.getVisualizationMode('er')!;
-    const mockConstellation: VisualizationModeDefinition = {
-      id: 'constellation',
-      label: 'Constelación',
-      shortLabel: 'Constelación',
-      description: 'Mapa de relaciones',
-      Component: () => <div data-testid="mock-constellation-canvas" />,
-    };
-    const twoModes = [erMode, mockConstellation];
-    vi.spyOn(visualizationRegistry, 'listVisualizationModes').mockReturnValue(twoModes);
-    vi.spyOn(visualizationRegistry, 'getVisualizationMode').mockImplementation((id) =>
-      twoModes.find((mode) => mode.id === id),
-    );
-
     const client = new BridgeClient(new MockBridgeTransport());
     render(<App client={client} />);
 
