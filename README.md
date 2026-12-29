@@ -7,7 +7,7 @@
 
 ## Estado actual
 
-- **Fase actual:** Fase 2 — SQLite de solo lectura + Diagrama ER completada en rama `feat/phase-2-sqlite-er` (modelo intermedio `DatabaseSchema`, `DbView.Providers.Sqlite`, apertura por diálogo nativo y *drag & drop*, historial reciente no sensible en `%AppData%\DbView`, Diagrama ER con `@xyflow/react` + `elkjs` en Web Worker, tests xUnit, Vitest y Playwright E2E).
+- **Fase actual:** Fase 2 — SQLite de solo lectura + Diagrama ER completada e integrada en `main` (modelo intermedio `DatabaseSchema`, `DbView.Providers.Sqlite`, apertura por diálogo nativo y *drag & drop*, historial reciente no sensible en `%AppData%\DbView`, Diagrama ER con `@xyflow/react` + `elkjs` en Web Worker, tests xUnit, Vitest y Playwright E2E).
 - **Próximo hito:** Fase 3 — Identidad visual completa (5 temas locales `OKLCH`, tipografías offline `IBM Plex`), cápsula de 3 niveles de detalle y modo **Constelación**.
 
 ---
