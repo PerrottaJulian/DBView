@@ -40,7 +40,8 @@
 5. **TESTEAR:** ejecutar build, linter y pruebas; reportar comandos y salidas reales.
 6. **REVISAR:** QA busca errores, casos borde y deuda introducida.
 7. **REPORTAR:** qué cambió, cómo probarlo manualmente, pendientes y próximo paso.
-8. **CERRAR:** esperar aceptación del PO antes de iniciar la siguiente tarea.
+8. **ENTREVISTA UX (fases/hitos con cambios visuales o de interacción):** una vez que el PO completa la prueba manual sin fallas bloqueantes, realizar una encuesta breve e interactiva (`ask_question`, 4–5 preguntas en lenguaje cotidiano **sin jerga técnica ni de código**) enfocada en primer uso, claridad visual, interacción, escala y prioridad UX. Registrar los hallazgos clave en `docs/STATUS.md` para guiar las fases siguientes.
+9. **CERRAR:** esperar aceptación explícita del PO antes de mergear o iniciar la siguiente tarea.
 
 **Reglas operativas:**
 - Ante decisiones relevantes, presentar 2–3 opciones con pros, contras y recomendación. Decide el PO.
@@ -145,7 +146,8 @@ DBView/
 - Leer `AGENTS.md` y `docs/STATUS.md` al iniciar sesión; actualizar `docs/STATUS.md` al cerrar cada tarea.
 - Consultar [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) como única fuente de verdad visual, de tokens y de componentes antes de diseñar o modificar cualquier interfaz en `src/ui`.
 - Mantener [README.md](README.md) actualizado continuamente a medida que avanza el proyecto (estado, comandos, funcionalidades y requisitos), sin incluir enlaces rotos hacia archivos locales ignorados por Git (`docs/`, `prompt.md`, `.agents/`).
-- Seguir el ciclo de 8 pasos y detenerse en **APROBAR** antes de implementar.
+- Seguir el ciclo de 9 pasos y detenerse en **APROBAR** antes de implementar.
+- Tras la prueba manual del PO en cualquier hito con cambios visuales o de interacción, aplicar la **Entrevista UX interactiva** (4–5 preguntas sin código sobre experiencia de uso) y registrar sus hallazgos en `docs/STATUS.md` antes de cerrar la fase.
 - Ejecutar comandos Git simples no destructivos en ramas de tarea sin pedir confirmación previa por cada comando: `git status`, `git diff`, `git log`, `git fetch`, `git pull`, `git switch -c` / `git checkout -b`, `git add`, `git commit`, `git push` (sin `--force`). *(Nota operativa: comandos con acceso de red como `git push`/`fetch`/`pull` pueden requerir permiso único del entorno sandbox la primera vez.)*
 
 ### Consultar antes
